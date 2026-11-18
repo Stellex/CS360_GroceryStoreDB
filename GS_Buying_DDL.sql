@@ -1,6 +1,6 @@
 create table Buying(
-  User_ID unique not null,
-  Product_ID unique not null,
+  User_ID int not null,
+  Product_ID int not null,
   Quantity int,
 
 primary key (User_ID, Product_ID),

@@ -1,13 +1,13 @@
-create table Buying(
-  User_ID int not null,
-  Product_ID int not null,
-  Quantity int,
+CREATE TABLE Buying(
+  User_ID INT NOT NULL,
+  Product_ID INT NOT NULL,
+  Quantity INT NOT NULL,
 
-primary key (User_ID, Product_ID),
-foreign key (User_ID)
-  references User (User_ID)
-  on delete cascade,
-foreign key (Product_ID)
-  references Product (Product_ID)
-  on delete cascade
+PRIMARY KEY (User_ID, Product_ID),
+FOREIGN KEY (User_ID)
+  REFERENCES GS_User (User_ID)
+  ON DELETE CASCADE,
+FOREIGN KEY (Product_ID)
+  REFERENCES Product (Product_ID)
+  ON DELETE CASCADE
 );

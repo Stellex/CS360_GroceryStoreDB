@@ -1,0 +1,7 @@
+CREATE TABLE Shelf(
+	Shelf_ID INT GENERATED ALWAYS AS IDENTITY,
+	Shelf_Type VARCHAR(20),
+	Max_Capacity INT,
+
+	PRIMARY KEY(Shelf_ID)
+);

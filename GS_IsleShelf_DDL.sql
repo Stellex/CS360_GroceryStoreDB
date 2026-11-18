@@ -1,0 +1,10 @@
+CREATE TABLE Item_Shelf(
+	Isle_ID INT NOT NULL,
+	Shelf_ID INT NOT NULL,
+
+	PRIMARY KEY(Isle_ID, Shelf_ID),
+	FOREIGN KEY(Isle_ID)
+		REFERENCES Isles(Isle_ID),
+	FOREIGN KEY(Shelf_ID)
+		REFERENCES Shelf(Shelf_ID)
+);

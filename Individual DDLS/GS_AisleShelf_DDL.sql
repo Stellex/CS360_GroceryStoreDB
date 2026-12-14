@@ -1,0 +1,11 @@
+DROP TABLE IF EXISTS Item_Shelf CASCADE;
+CREATE TABLE Aisle_Shelf(
+	Aisle_ID INT NOT NULL,
+	Shelf_ID INT NOT NULL,
+
+	PRIMARY KEY(Aisle_ID, Shelf_ID),
+	FOREIGN KEY(Aisle_ID)
+		REFERENCES Aisles(Aisle_ID),
+	FOREIGN KEY(Shelf_ID)
+		REFERENCES Shelf(Shelf_ID)
+);

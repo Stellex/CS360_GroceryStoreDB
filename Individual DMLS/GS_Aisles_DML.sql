@@ -1,4 +1,4 @@
-INSERT INTO isles (Category)
+INSERT INTO Aisles (Category)
 VALUES
 	('Drinks'),
 	('Frozen'),

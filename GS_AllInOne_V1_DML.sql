@@ -1,3 +1,20 @@
+TRUNCATE PRODUCT CASCADE;
+ALTER TABLE PRODUCT ALTER COLUMN product_id RESTART WITH 1;
+
+TRUNCATE SHELF CASCADE;
+ALTER TABLE SHELF ALTER COLUMN shelf_id RESTART WITH 1;
+
+TRUNCATE AISLES CASCADE;
+ALTER TABLE AISLES ALTER COLUMN aisle_id RESTART WITH 1;
+
+TRUNCATE GS_USER CASCADE;
+ALTER TABLE GS_USER ALTER COLUMN user_id RESTART WITH 1;
+
+TRUNCATE DISPLAYED CASCADE;
+TRUNCATE STORED CASCADE;
+TRUNCATE ITEM_COST CASCADE;
+TRUNCATE BUYING CASCADE;
+
 Insert into product (name, base_cost, storage_temp)
 Values 
 	('Milk Gallon', 		4.89,		'refridgerate'),
@@ -15,7 +32,8 @@ Values
 	('Coffee Creamer',		6.99,		'refridgerate'),
 	('Chicken Breasts',		14.99,		'refridgerate'),
 	('Steak',			 	21.99,		'refridgerate'),
-	('Pork Chops',			17.99,		'refridgerate');
+	('Pork Chops',			17.99,		'refridgerate'),
+	('Chips',				4.99,		'room temperature');
 
 INSERT INTO Shelf (Shelf_Type, Max_Capacity)
 VALUES
@@ -31,7 +49,9 @@ VALUES
 	-- Warehouse Shelves --
 	('room temperature', 200),
 	('refridgerate', 200),
-	('freeze', 200);
+	('freeze', 200),
+	-- Unassigned Shelf --
+	('room temperature', 20);
 
 INSERT INTO Aisles (Category)
 VALUES
@@ -69,7 +89,8 @@ VALUES
 	(13, 9, 10),
 	(14, 5, 12),
 	(15, 5, 7),
-	(16, 5, 10);
+	(16, 5, 10),
+	(17, 13, 5);
 
 INSERT INTO stored
 VALUES

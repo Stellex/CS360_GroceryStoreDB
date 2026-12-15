@@ -1,17 +1,17 @@
+-- == CREATE TABLES == --
+
+	-- Overwrite existing tables --
 DROP TABLE IF EXISTS Product CASCADE;
 DROP TABLE IF EXISTS Shelf CASCADE;
-DROP TABLE IF EXISTS Isles CASCADE; --Spelling Mistake Fix --
 DROP TABLE IF EXISTS Aisles CASCADE;
 DROP TABLE IF EXISTS Displayed CASCADE;
 DROP TABLE IF EXISTS Stored CASCADE;
 DROP TABLE IF EXISTS Item_Cost CASCADE;
-DROP TABLE IF EXISTS Item_Shelf CASCADE; -- Item to Aisle Fix --
 DROP TABLE IF EXISTS Aisle_Shelf CASCADE; 
 DROP TABLE IF EXISTS GS_User CASCADE;
 DROP TABLE IF EXISTS Buying CASCADE;
 
-
-
+	-- Create Product table --
 CREATE TABLE Product(
 	Product_ID INT GENERATED ALWAYS AS IDENTITY,
 	Name VARCHAR(50),
@@ -23,20 +23,28 @@ CREATE TABLE Product(
 
 	PRIMARY KEY(Product_ID)
 );
+
+	-- Create Shelf table --
 CREATE TABLE Shelf(
 	Shelf_ID INT GENERATED ALWAYS AS IDENTITY,
-	Shelf_Type VARCHAR(20),
+	Shelf_Type VARCHAR(20)
+		CONSTRAINT recommended_temp
+				CHECK (Shelf_Type 
+					in ('room temperature', 'refridgerate', 'freeze')),
 	Max_Capacity INT,
 
 	PRIMARY KEY(Shelf_ID)
 );
-DROP TABLE IF EXISTS Isles CASCADE;
+
+	-- Create Aisles table --
 CREATE TABLE Aisles(
 	Aisle_ID INT GENERATED ALWAYS AS IDENTITY,
 	Category VARCHAR(20),
 
 	PRIMARY KEY(Aisle_ID)
 );
+
+	-- Create Displayed table --
 CREATE TABLE Displayed(
 	Product_ID INT NOT NULL,
 	Shelf_ID INT NOT NULL,
@@ -48,6 +56,8 @@ CREATE TABLE Displayed(
 	FOREIGN KEY(Shelf_ID)
 		REFERENCES Shelf(Shelf_ID)
 );
+
+	-- Create Stored table --
 CREATE TABLE Stored(
 	Product_ID INT NOT NULL,
 	Shelf_ID INT NOT NULL,
@@ -59,6 +69,8 @@ CREATE TABLE Stored(
 	FOREIGN KEY(Shelf_ID)
 		REFERENCES Shelf(Shelf_ID)
 );
+
+	-- Create Item_Cost table --
 CREATE TABLE Item_Cost(
 	Product_ID INT NOT NULL,
 	Set_Cost FLOAT(2),
@@ -69,7 +81,9 @@ CREATE TABLE Item_Cost(
 	FOREIGN KEY(Product_ID)
 		REFERENCES Product(Product_ID)
 );
-DROP TABLE IF EXISTS Item_Shelf CASCADE;
+
+
+	-- Create Aisle_Shelf table --
 CREATE TABLE Aisle_Shelf(
 	Aisle_ID INT NOT NULL,
 	Shelf_ID INT NOT NULL,
@@ -80,12 +94,16 @@ CREATE TABLE Aisle_Shelf(
 	FOREIGN KEY(Shelf_ID)
 		REFERENCES Shelf(Shelf_ID)
 );
+
+	-- Create GS_User table --
 CREATE TABLE GS_User (
 	user_id INTEGER GENERATED ALWAYS AS IDENTITY,
 	user_name VarChar(20),
 
 	PRIMARY KEY (user_id)
 );
+
+	-- Create Buying table --
 CREATE TABLE Buying(
   User_ID INT NOT NULL,
   Product_ID INT NOT NULL,
@@ -99,3 +117,70 @@ FOREIGN KEY (Product_ID)
   REFERENCES Product (Product_ID)
   ON DELETE CASCADE
 );
+
+-- == TRIGGERS == --
+CREATE OR REPLACE FUNCTION validate_displayed_insert()
+RETURNS TRIGGER AS $$
+DECLARE
+	current_total int;
+	shelf_max int;
+	product_temp VARCHAR(20);
+	shelf_temp VARCHAR(20);
+BEGIN
+	-- SET CURRENT TOTAL --
+	SELECT COALESCE(SUM(quantity), 0) INTO current_total
+	FROM displayed
+	WHERE shelf_id = NEW.shelf_id
+		AND(TG_OP = 'INSERT' OR product_id <> NEW.product_id); 
+		-- SUM skips the old record if the operation is not 'INSERT' (ex. 'UPDATE') --
+
+	-- SET SHELF MAX --
+	SELECT max_capacity INTO shelf_max
+	FROM shelf
+	where shelf_id = NEW.shelf_id;
+
+	-- GET STORAGE TEMP OF DISPLAYED PRODUCT --
+	select storage_temp INTO product_temp
+	from product 
+	where product_id = NEW.product_id;
+
+		-- GET STORAGE TEMP OF DISPLAYED SHELF --
+	select shelf_type INTO shelf_temp
+	from shelf 
+	where shelf_id = NEW.shelf_id;
+	
+	IF(current_total + COALESCE(NEW.quantity, 0)) > shelf_max THEN
+		RAISE EXCEPTION 'Shelf % capacity exceeded (%): attempted total is %', 
+			NEW.shelf_id,
+			shelf_max,
+			current_total + COALESCE(NEW.quantity, 0);
+	END IF;
+
+	IF product_temp != shelf_temp THEN
+		RAISE EXCEPTION 'Shelf (%) temp (%) does not match product (%) temp (%)',
+			NEW.shelf_id,
+			shelf_temp,
+			NEW.product_id,
+			product_temp;
+	END IF;
+
+	RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE TRIGGER check_displayed_insert
+BEFORE INSERT OR UPDATE ON Displayed
+FOR EACH ROW
+EXECUTE FUNCTION check_shelf_capacity();
+
+-- == VIEWS == --
+CREATE VIEW gs_overview AS
+	select d.shelf_id, d.quantity, p.*, a.* 
+	from displayed d
+	join product p
+		on d.product_id = p.product_id
+	left join aisle_shelf s
+		on d.shelf_id = s.shelf_id
+	left join aisles a
+		on s.aisle_id = a.aisle_id
+	order by p.product_id;

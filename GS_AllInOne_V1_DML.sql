@@ -70,7 +70,8 @@ Values
 	('Amanda Perkins'),
 	('Gregorio Yamaha'),
 	('Trevor Baskins'),
-	('Richard Cooper');
+	('Richard Cooper'),
+	('Jimmy DeSanta');
 
 INSERT INTO displayed
 VALUES

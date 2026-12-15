@@ -108,8 +108,9 @@ CREATE TABLE Buying(
   User_ID INT NOT NULL,
   Product_ID INT NOT NULL,
   Quantity INT NOT NULL,
+  Day_Bought DATE NOT NULL,
 
-PRIMARY KEY (User_ID, Product_ID),
+PRIMARY KEY (User_ID, Product_ID, Day_Bought),
 FOREIGN KEY (User_ID)
   REFERENCES GS_User (User_ID)
   ON DELETE CASCADE,
@@ -184,3 +185,11 @@ CREATE VIEW gs_overview AS
 	left join aisles a
 		on s.aisle_id = a.aisle_id
 	order by p.product_id;
+
+CREATE OR REPLACE VIEW all_bought AS
+	select u.*, p.*, b.quantity, b.day_bought
+	from gs_user u
+	left join buying b
+		on u.user_id = b.user_id
+	left join product p
+		on b.product_id = p.product_id;

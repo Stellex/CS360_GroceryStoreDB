@@ -51,7 +51,9 @@ VALUES
 	('refridgerate', 200),
 	('freeze', 200),
 	-- Unassigned Shelf --
-	('room temperature', 20);
+	('room temperature', 20),
+	-- Bonus Shelf --
+	('refridgerate', 20);
 
 INSERT INTO Aisles (Category)
 VALUES
@@ -91,7 +93,8 @@ VALUES
 	(14, 5, 12),
 	(15, 5, 7),
 	(16, 5, 10),
-	(17, 13, 5);
+	(17, 13, 5),
+	(15, 14, 10);
 
 INSERT INTO stored
 VALUES
@@ -135,7 +138,8 @@ VALUES
 	(6, 9),
 	(8, 10),
 	(8, 11),
-	(8, 12);
+	(8, 12),
+	(4, 14);
 
 INSERT INTO buying
 VALUES

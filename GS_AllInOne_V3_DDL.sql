@@ -24,6 +24,9 @@ CREATE TABLE Product(
 	PRIMARY KEY(Product_ID)
 );
 
+	-- CREATE INDEX #1 --
+CREATE INDEX idx_product_id ON Product (product_id);
+
 	-- Create Shelf table --
 CREATE TABLE Shelf(
 	Shelf_ID INT GENERATED ALWAYS AS IDENTITY,
@@ -56,6 +59,9 @@ CREATE TABLE Displayed(
 	FOREIGN KEY(Shelf_ID)
 		REFERENCES Shelf(Shelf_ID)
 );
+
+	-- CREATE INDEX #2 --
+CREATE INDEX idx_displayed ON Displayed (product_id, shelf_id);
 
 	-- Create Stored table --
 CREATE TABLE Stored(
@@ -285,7 +291,7 @@ BEGIN
 
 		-- Customer bought all of the product on a shelf and them some --
 		IF rec.quantity <= bought_quantity_remaining THEN
-			bought_quantity_remaining := bought_quantity_remaining - req.quantity;
+			bought_quantity_remaining := bought_quantity_remaining - rec.quantity;
 
 			DELETE FROM displayed
 			WHERE shelf_id = rec.shelf_id AND product_id = buy_product_id;
@@ -308,6 +314,5 @@ BEGIN
 		buy_quantity, 
 		buy_day_bought
 	);
-	COMMIT;
 END;
 $$;

@@ -1,16 +1,18 @@
 -- == CREATE TABLES == --
 
-	-- Overwrite existing tables --
+	-- Overwrite existing tables -- NATHANIEL
 DROP TABLE IF EXISTS Product CASCADE;
 DROP TABLE IF EXISTS Shelf CASCADE;
 DROP TABLE IF EXISTS Aisles CASCADE;
+DROP TABLE IF EXISTS GS_User CASCADE;
+
 DROP TABLE IF EXISTS Displayed CASCADE;
 DROP TABLE IF EXISTS Stored CASCADE;
 DROP TABLE IF EXISTS Item_Cost CASCADE;
 DROP TABLE IF EXISTS Aisle_Shelf CASCADE; 
-DROP TABLE IF EXISTS GS_User CASCADE;
 DROP TABLE IF EXISTS Buying CASCADE;
 
+-- == INDEPENDENT TABLES == -- IAN
 	-- Create Product table --
 CREATE TABLE Product(
 	Product_ID INT GENERATED ALWAYS AS IDENTITY,
@@ -47,6 +49,15 @@ CREATE TABLE Aisles(
 	PRIMARY KEY(Aisle_ID)
 );
 
+	-- Create GS_User table --
+CREATE TABLE GS_User (
+	user_id INTEGER GENERATED ALWAYS AS IDENTITY,
+	user_name VarChar(20),
+
+	PRIMARY KEY (user_id)
+);
+
+-- == RELATIONSHIP TABLES == -- ADEN
 	-- Create Displayed table --
 CREATE TABLE Displayed(
 	Product_ID INT NOT NULL,
@@ -101,14 +112,6 @@ CREATE TABLE Aisle_Shelf(
 		REFERENCES Shelf(Shelf_ID)
 );
 
-	-- Create GS_User table --
-CREATE TABLE GS_User (
-	user_id INTEGER GENERATED ALWAYS AS IDENTITY,
-	user_name VarChar(20),
-
-	PRIMARY KEY (user_id)
-);
-
 	-- Create Buying table --
 CREATE TABLE Buying(
   User_ID INT NOT NULL,
@@ -125,7 +128,7 @@ FOREIGN KEY (Product_ID)
   ON DELETE CASCADE
 );
 
--- == TRIGGERS == --
+-- == TRIGGERS == -- NATHANIEL
 CREATE OR REPLACE FUNCTION validate_displayed_insert()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -155,7 +158,8 @@ BEGIN
 	select shelf_type INTO shelf_temp
 	from shelf 
 	where shelf_id = NEW.shelf_id;
-	
+
+	-- CANCEL OPERATION IF SHELF IS OVERLOADED --
 	IF(current_total + COALESCE(NEW.quantity, 0)) > shelf_max THEN
 		RAISE EXCEPTION 'Shelf % capacity exceeded (%): attempted total is %', 
 			NEW.shelf_id,
@@ -163,6 +167,7 @@ BEGIN
 			current_total + COALESCE(NEW.quantity, 0);
 	END IF;
 
+	-- CANCEL OPERATION IF SHELF TEMP DOES NOT MATCH ITEM STORAGE TEMP --
 	IF product_temp != shelf_temp THEN
 		RAISE EXCEPTION 'Shelf (%) temp (%) does not match product (%) temp (%)',
 			NEW.shelf_id,
@@ -180,7 +185,7 @@ BEFORE INSERT OR UPDATE ON Displayed
 FOR EACH ROW
 EXECUTE FUNCTION check_shelf_capacity();
 
--- == VIEWS == --
+-- == VIEWS == -- SKIP THIS (Reviewed in example queries)
 	-- Get all displayed goods and info --
 CREATE VIEW gs_overview AS
 	select d.shelf_id, d.quantity, p.*, a.* 
@@ -232,24 +237,8 @@ CREATE OR REPLACE VIEW all_visits as(
 	group by a.user_name, a.day_bought, b.total_base, f.total_final
 );
 
--- == FUNCTIONS == --
-	-- Function to return total amount of displayed product --
-CREATE OR REPLACE FUNCTION product_displayed(prod_id int)
-RETURNS int
-LANGUAGE plpgsql
-AS $$
-DECLARE
-	total int;
-BEGIN
-	total = (select SUM(quantity) 
-	from displayed d
-	where d.product_id = prod_id);
-	RETURN total;
-END;
-$$;
-
--- == PROCEDURES == --
--- Purchase Procedure --
+-- == PROCEDURES == -- ADEN
+-- Purchase Procedure -- 
 CREATE OR REPLACE PROCEDURE buy_item(
 	buy_user_id int, 
 	buy_product_id int, 
@@ -314,5 +303,21 @@ BEGIN
 		buy_quantity, 
 		buy_day_bought
 	);
+END;
+$$;
+
+-- == FUNCTIONS == -- IAN
+	-- Function to return total amount of displayed product --
+CREATE OR REPLACE FUNCTION product_displayed(prod_id int)
+RETURNS int
+LANGUAGE plpgsql
+AS $$
+DECLARE
+	total int;
+BEGIN
+	total = (select SUM(quantity) 
+	from displayed d
+	where d.product_id = prod_id);
+	RETURN total;
 END;
 $$;

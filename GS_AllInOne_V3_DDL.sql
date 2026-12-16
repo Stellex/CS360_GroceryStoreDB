@@ -175,6 +175,7 @@ FOR EACH ROW
 EXECUTE FUNCTION check_shelf_capacity();
 
 -- == VIEWS == --
+	-- Get all displayed goods and info --
 CREATE VIEW gs_overview AS
 	select d.shelf_id, d.quantity, p.*, a.* 
 	from displayed d
@@ -186,6 +187,7 @@ CREATE VIEW gs_overview AS
 		on s.aisle_id = a.aisle_id
 	order by p.product_id;
 
+	-- Get all purchase records --
 CREATE OR REPLACE VIEW all_bought AS
 	select u.*, p.*, b.quantity, b.day_bought
 	from gs_user u
@@ -193,3 +195,119 @@ CREATE OR REPLACE VIEW all_bought AS
 		on u.user_id = b.user_id
 	left join product p
 		on b.product_id = p.product_id;
+
+	-- Get all visits with both prices --
+CREATE OR REPLACE VIEW all_visits as(
+	with total_base as(
+		select 
+			user_name, 
+			day_bought, 
+			SUM(base_cost) as total_base 
+		from all_bought
+		group by user_name, day_bought
+	),
+	total_final as(
+		select 
+			a.user_name, 
+			a.day_bought, 
+			SUM(COALESCE(i.set_cost, a.base_cost))::NUMERIC(10,2) as total_final
+		from all_bought a
+		left join item_cost i
+			on i.product_id = a.product_id
+			and a.day_bought BETWEEN i.start_date AND i.end_date
+		group by user_name, day_bought
+	)
+	select a.user_name, a.day_bought, b.total_base, f.total_final
+	from all_bought a
+	join total_base b
+		on a.user_name = b.user_name AND a.day_bought = b.day_bought
+	join total_final f
+		on a.user_name = f.user_name AND a.day_bought = f.day_bought
+	group by a.user_name, a.day_bought, b.total_base, f.total_final
+);
+
+-- == FUNCTIONS == --
+	-- Function to return total amount of displayed product --
+CREATE OR REPLACE FUNCTION product_displayed(prod_id int)
+RETURNS int
+LANGUAGE plpgsql
+AS $$
+DECLARE
+	total int;
+BEGIN
+	total = (select SUM(quantity) 
+	from displayed d
+	where d.product_id = prod_id);
+	RETURN total;
+END;
+$$;
+
+-- == PROCEDURES == --
+-- Purchase Procedure --
+CREATE OR REPLACE PROCEDURE buy_item(
+	buy_user_id int, 
+	buy_product_id int, 
+	buy_quantity int, 
+	buy_day_bought date
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE 
+	bought_quantity_remaining int := buy_quantity;
+	rec RECORD;
+BEGIN
+	-- Check if passed user exists
+	IF NOT EXISTS(SELECT 1 FROM gs_user where user_id = buy_user_id)THEN
+		RAISE EXCEPTION 'User % does not exist', buy_user_id;
+	END IF;
+
+	-- Check if passed user exists
+	IF NOT EXISTS(SELECT 1 FROM product where product_id = buy_product_id)THEN
+		RAISE EXCEPTION 'Product % does not exist', buy_product_id;
+	END IF;
+		
+	-- Check Displayed Quantity--
+	IF buy_quantity > product_displayed(buy_product_id) THEN
+		RAISE EXCEPTION 'Buying too much product (%); only (%) displayed.',
+			buy_product_id,
+			product_displayed(buy_product_id);
+	END IF;
+
+	-- Alter quantity in displayed --
+	FOR rec IN
+		SELECT shelf_id, quantity
+		FROM displayed
+		where product_id = buy_product_id
+		ORDER BY quantity ASC
+		FOR UPDATE
+	LOOP
+		EXIT WHEN bought_quantity_remaining <= 0;
+
+		-- Customer bought all of the product on a shelf and them some --
+		IF rec.quantity <= bought_quantity_remaining THEN
+			bought_quantity_remaining := bought_quantity_remaining - req.quantity;
+
+			DELETE FROM displayed
+			WHERE shelf_id = rec.shelf_id AND product_id = buy_product_id;
+
+		-- Customer bought some of the product on a shelf but not all --
+		ELSE
+			UPDATE displayed
+			SET quantity = quantity - bought_quantity_remaining
+			WHERE shelf_id = rec.shelf_id AND product_id = buy_product_id;
+
+			bought_quantity_remaining := 0;
+		END IF;
+	END LOOP;
+
+	-- Insert into buying -- 
+	INSERT INTO buying
+	VALUES(
+		buy_user_id, 
+		buy_product_id, 
+		buy_quantity, 
+		buy_day_bought
+	);
+	COMMIT;
+END;
+$$;
